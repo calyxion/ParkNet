@@ -312,6 +312,40 @@ function Sparkline({ data, color, height = 28, width = 72 }) {
 // ─── MAIN APP ─────────────────────────────────────────────────────────────────
 const getNow = () => Date.now();
 
+// Extracted outside App so ticking clockNow never remounts search rows
+function CmdSection({ title, children }) {
+  return (
+    <div style={{ padding: "6px 0" }}>
+      <div style={{ padding: "6px 18px 4px", fontSize: 10, fontWeight: 700, letterSpacing: 1, color: T.text3, textTransform: "uppercase" }}>{title}</div>
+      {children}
+    </div>
+  );
+}
+
+function CmdRow({ icon, title, subtitle, right, delay = 0, onClick }) {
+  return (
+    <button
+      type="button"
+      className="pn-cmd-row pn-cmd-bubble"
+      onClick={onClick}
+      style={{
+        width: "100%", padding: "9px 18px", display: "flex", alignItems: "center", gap: 12,
+        background: "transparent", border: "none", cursor: "pointer", textAlign: "left",
+        fontFamily: T.font, borderRadius: 10, animationDelay: `${delay}ms`,
+      }}
+    >
+      <span style={{ width: 32, height: 32, borderRadius: 8, background: "#f5f4f0", border: "1px solid #e5e3dc", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+        <Icon name={icon} size={16} color="#1f1e1a" />
+      </span>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontSize: 13, fontWeight: 600, color: "#1f1e1a", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{title}</div>
+        <div style={{ fontSize: 11, color: T.text2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{subtitle}</div>
+      </div>
+      {right && <span style={{ fontSize: 11, fontWeight: 700, color: T.text1, flexShrink: 0 }}>{right}</span>}
+    </button>
+  );
+}
+
 export default function App() {
   const [user, setUser] = useState(null);
   const [page, setPage] = useState("dashboard");
@@ -1118,33 +1152,65 @@ export default function App() {
 
         const totalHits = pageHits.length + slotHits.length + bookingHits.length + vehicleHits.length + p2pHits.length;
 
-        const Section = ({ title, children }) => (
-          <div style={{ padding: "6px 0" }}>
-            <div style={{ padding: "6px 18px 4px", fontSize: 10, fontWeight: 700, letterSpacing: 1, color: T.text3, textTransform: "uppercase" }}>{title}</div>
-            {children}
-          </div>
-        );
-
         let rowSeq = 0;
-        const Row = ({ icon, title, subtitle, right, onClick }) => {
-          const delay = Math.min(rowSeq++, 10) * 28;
-          return (
-            <button type="button" className="pn-cmd-row pn-cmd-bubble" onClick={() => { onClick(); close(); }} style={{
-              width: "100%", padding: "9px 18px", display: "flex", alignItems: "center", gap: 12,
-              background: "transparent", border: "none", cursor: "pointer", textAlign: "left",
-              fontFamily: T.font, borderRadius: 10, animationDelay: `${delay}ms`,
-            }}>
-              <span style={{ width: 32, height: 32, borderRadius: 8, background: "#f5f4f0", border: "1px solid #e5e3dc", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                <Icon name={icon} size={16} color="#1f1e1a" />
-              </span>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 13, fontWeight: 600, color: "#1f1e1a", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{title}</div>
-                <div style={{ fontSize: 11, color: T.text2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{subtitle}</div>
-              </div>
-              {right && <span style={{ fontSize: 11, fontWeight: 700, color: T.text1, flexShrink: 0 }}>{right}</span>}
-            </button>
-          );
-        };
+        const nextDelay = () => Math.min(rowSeq++, 8) * 24;
+
+        const pagesSection = pageHits.length > 0 && (
+          <CmdSection key="sec-pages" title="Pages & Actions">
+            {pageHits.map(item => (
+              <CmdRow key={`page:${item.id}`} icon={item.icon} title={item.label} subtitle={item.desc} delay={nextDelay()}
+                onClick={() => { item.action(); close(); }} />
+            ))}
+          </CmdSection>
+        );
+        const bookingsSection = bookingHits.length > 0 && (
+          <CmdSection key="sec-bookings" title="Bookings">
+            {bookingHits.map(b => (
+              <CmdRow key={`bkg:${b.id}`} icon="ticket"
+                title={`${b.plate} · ${b.bookingNumber || formatBookingCode(b.id)}`}
+                subtitle={`${b.floor} · Slot ${b.slot} · ${b.vehicle} · ${b.status}`}
+                right={`₹${b.fee || 0}`}
+                delay={nextDelay()}
+                onClick={() => { setPage("bookings"); jumpTo({ type: "booking", id: b.id, key: Date.now() }); close(); }} />
+            ))}
+          </CmdSection>
+        );
+        const slotsSection = slotHits.length > 0 && (
+          <CmdSection key="sec-slots" title="Live Parking Slots">
+            {slotHits.map(s => (
+              <CmdRow key={`slot:${s.id}`} icon="map-pin"
+                title={s.slotNumber || `${s.fid}-${String.fromCharCode(65 + s.row)}${s.col + 1}`}
+                subtitle={`${s.fid} · ${s.type.toUpperCase()} · ${s.occupied ? `Occupied (${s.plate || "—"})` : s.reserved ? "Reserved" : "Available"}`}
+                right={`₹${s.rate}/hr`}
+                delay={nextDelay()}
+                onClick={() => { setPage("map"); setActiveFloor(s.fid); setSelectedSlot(s); setFilterType("all"); setSearchPlate(""); jumpTo({ type: "slot", id: s.id, key: Date.now() }); close(); }} />
+            ))}
+          </CmdSection>
+        );
+        const vehiclesSection = vehicleHits.length > 0 && (
+          <CmdSection key="sec-vehicles" title="Vehicles">
+            {vehicleHits.map(v => (
+              <CmdRow key={`veh:${v.id}`} icon="car-profile-fill"
+                title={v.plate}
+                subtitle={`${v.owner || "Unknown"} · ${v.type} · ${v.visits || 1} visit(s)`}
+                right={`₹${(v.totalFee || 0).toLocaleString("en-IN")}`}
+                delay={nextDelay()}
+                onClick={() => { setPage("vehicles"); jumpTo({ type: "vehicle", id: v.id, key: Date.now() }); close(); }} />
+            ))}
+          </CmdSection>
+        );
+        const p2pSection = p2pHits.length > 0 && (
+          <CmdSection key="sec-p2p" title="P2P Market">
+            {p2pHits.map((l, i) => (
+              <CmdRow key={`p2p:${l._id || l.title || i}`} icon="handshake"
+                title={l.title}
+                subtitle={`${l.spotType} · ${l.address}`}
+                right={`₹${l.pricePerHour}/hr`}
+                delay={nextDelay()}
+                onClick={() => { setPage("p2p"); jumpTo({ type: "p2p", id: l._id || l.title, key: Date.now() }); close(); }} />
+            ))}
+          </CmdSection>
+        );
 
         return createPortal(
           <div style={{ position: "fixed", inset: 0, width: "100vw", height: "100vh", zIndex: 10000, background: "rgba(31,30,26,0.38)", display: "flex", alignItems: "flex-start", justifyContent: "center", paddingTop: "12vh", backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)" }}
@@ -1158,57 +1224,17 @@ export default function App() {
                   placeholder="Search plates, BKG IDs, slots (GF-A1), P2P spots, pages…"
                   style={{ flex: 1, background: "transparent", border: "none", outline: "none", boxShadow: "none", color: "#1f1e1a", fontSize: 15, fontFamily: T.font }} />
               </div>
-              <div key={cmdQuery} style={{ maxHeight: 420, overflowY: "auto", paddingBottom: 8 }}>
-                {pageHits.length > 0 && (
-                  <Section title="Pages & Actions">
-                    {pageHits.map(item => (
-                      <Row key={item.id} icon={item.icon} title={item.label} subtitle={item.desc} onClick={item.action} />
-                    ))}
-                  </Section>
-                )}
-                {bookingHits.length > 0 && (
-                  <Section title="Bookings">
-                    {bookingHits.map(b => (
-                      <Row key={b.id} icon="ticket"
-                        title={`${b.plate} · ${b.bookingNumber || formatBookingCode(b.id)}`}
-                        subtitle={`${b.floor} · Slot ${b.slot} · ${b.vehicle} · ${b.status}`}
-                        right={`₹${b.fee || 0}`}
-                        onClick={() => { setPage("bookings"); jumpTo({ type: "booking", id: b.id, key: Date.now() }); }} />
-                    ))}
-                  </Section>
-                )}
-                {slotHits.length > 0 && (
-                  <Section title="Live Parking Slots">
-                    {slotHits.map(s => (
-                      <Row key={s.id} icon="map-pin"
-                        title={s.slotNumber || `${s.fid}-${String.fromCharCode(65 + s.row)}${s.col + 1}`}
-                        subtitle={`${s.fid} · ${s.type.toUpperCase()} · ${s.occupied ? `Occupied (${s.plate || "—"})` : s.reserved ? "Reserved" : "Available"}`}
-                        right={`₹${s.rate}/hr`}
-                        onClick={() => { setPage("map"); setActiveFloor(s.fid); setSelectedSlot(s); setFilterType("all"); setSearchPlate(""); jumpTo({ type: "slot", id: s.id, key: Date.now() }); }} />
-                    ))}
-                  </Section>
-                )}
-                {vehicleHits.length > 0 && (
-                  <Section title="Vehicles">
-                    {vehicleHits.map(v => (
-                      <Row key={v.id} icon="car-profile-fill"
-                        title={v.plate}
-                        subtitle={`${v.owner || "Unknown"} · ${v.type} · ${v.visits || 1} visit(s)`}
-                        right={`₹${(v.totalFee || 0).toLocaleString("en-IN")}`}
-                        onClick={() => { setPage("vehicles"); jumpTo({ type: "vehicle", id: v.id, key: Date.now() }); }} />
-                    ))}
-                  </Section>
-                )}
-                {p2pHits.length > 0 && (
-                  <Section title="P2P Market">
-                    {p2pHits.map((l, i) => (
-                      <Row key={l._id || i} icon="handshake"
-                        title={l.title}
-                        subtitle={`${l.spotType} · ${l.address}`}
-                        right={`₹${l.pricePerHour}/hr`}
-                        onClick={() => { setPage("p2p"); jumpTo({ type: "p2p", id: l._id || l.title, key: Date.now() }); }} />
-                    ))}
-                  </Section>
+              <div style={{ maxHeight: 420, overflowY: "auto", paddingBottom: 8 }}>
+                {q ? (
+                  <>
+                    {bookingsSection}
+                    {slotsSection}
+                    {vehiclesSection}
+                    {p2pSection}
+                    {pagesSection}
+                  </>
+                ) : (
+                  pagesSection
                 )}
                 {totalHits === 0 && (
                   <div style={{ padding: "36px 20px", textAlign: "center", color: T.text2, fontSize: 13 }}>
