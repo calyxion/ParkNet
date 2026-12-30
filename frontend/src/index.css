@@ -28,94 +28,257 @@ html, body {
   -webkit-overflow-scrolling: touch;
 }
 
-/* MOBILE RESPONSIVE OVERRIDES */
+/* MOBILE RESPONSIVE OVERRIDES (Desktop > 768px untouched) */
 @media (max-width: 768px) {
-  /* Hide non-essential desktop elements */
   .hide-on-mobile {
     display: none !important;
   }
+  .show-on-mobile {
+    display: inline-flex !important;
+  }
 
-  /* Main Layout */
+  /* Main Layout: use dynamic viewport height so mobile browser bars never clip bottom nav */
   .app-container {
     flex-direction: column !important;
+    height: 100dvh !important;
   }
-  
-  /* Sidebar -> Bottom Navigation */
+
+  /* Sidebar -> Theme-matched Bottom Navigation with safe-area padding */
   .sidebar-container {
     width: 100% !important;
-    height: 60px !important;
+    height: calc(62px + env(safe-area-inset-bottom, 0px)) !important;
+    padding-bottom: env(safe-area-inset-bottom, 0px) !important;
     flex-direction: row !important;
     position: fixed !important;
     bottom: 0 !important;
     left: 0 !important;
-    z-index: 100 !important;
+    right: 0 !important;
+    z-index: 900 !important;
     border-right: none !important;
-    border-top: 1px solid #333 !important;
+    border-top: 1px solid #e5e3dc !important;
+    background: #ffffff !important;
+    transition: none !important;
   }
-  
+  [data-theme="dark"] .sidebar-container {
+    background: #1a1916 !important;
+    border-top-color: #2f2d26 !important;
+  }
+
   .nav-container {
     flex-direction: row !important;
-    padding: 0 !important;
+    padding: 4px 6px !important;
     justify-content: space-around !important;
     align-items: center !important;
     width: 100% !important;
-  }
-  
-  .nav-btn {
-    padding: 8px !important;
-    border-left: none !important;
-    border-bottom: 3px solid transparent !important;
-    flex-direction: column !important;
     gap: 2px !important;
-    width: auto !important;
-  }
-  
-  .nav-btn.active {
-    border-bottom-color: #ffe135 !important;
   }
 
-  .nav-btn span:first-child {
-    font-size: 20px !important;
+  .nav-btn {
+    padding: 6px 4px !important;
+    height: 48px !important;
+    min-width: 0 !important;
+    flex: 1 1 0 !important;
+    border: none !important;
+    border-radius: 12px !important;
+    flex-direction: column !important;
+    justify-content: center !important;
+    align-items: center !important;
+    gap: 3px !important;
+    width: auto !important;
+  }
+
+  .nav-btn.active {
+    background: #ffd21f !important;
+    color: #0b0a08 !important;
+    outline: 1.5px solid #1f1e1a !important;
+    outline-offset: -1px !important;
+  }
+  .nav-btn.active svg {
+    fill: #0b0a08 !important;
+  }
+  [data-theme="dark"] .nav-btn.active {
+    background: #ffd21f !important;
+    color: #0b0a08 !important;
+    outline: 1.5px solid #000000 !important;
   }
 
   .nav-btn span.hide-on-mobile {
     display: block !important;
     font-size: 9px !important;
+    font-weight: 600 !important;
     line-height: 1 !important;
+    letter-spacing: 0 !important;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
-  /* Adjust Main Content to not underlap the bottom nav */
+  /* Main Content clears bottom nav */
   .main-content-container {
-    height: calc(100vh - 60px) !important;
+    height: calc(100dvh - 62px - env(safe-area-inset-bottom, 0px)) !important;
+    flex: 1 1 auto !important;
   }
-  
-  /* Topbar Adjustments */
+
+  /* Topbar: crisp single row with compact search, dark mode, bell & profile */
   .topbar-container {
-    padding: 0 12px !important;
-    height: 48px !important;
+    padding: 0 10px !important;
+    height: 54px !important;
+    gap: 8px !important;
   }
-  
+  .topbar-left {
+    gap: 6px !important;
+  }
+  .topbar-title {
+    font-size: 13px !important;
+    max-width: 82px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .topbar-search-wrap {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    max-width: none !important;
+  }
+  .pn-search-bar {
+    height: 36px !important;
+    padding: 0 4px 0 10px !important;
+  }
+  .pn-search-bar button span {
+    font-size: 12px !important;
+  }
+  .pn-scan-btn {
+    height: 28px !important;
+    padding: 0 8px !important;
+  }
+  .topbar-right {
+    gap: 6px !important;
+  }
+  .topbar-free {
+    font-size: 11px !important;
+    white-space: nowrap;
+  }
+
+  /* Notification dropdown stays inside viewport on mobile */
+  .pn-pop {
+    position: fixed !important;
+    top: 60px !important;
+    left: 10px !important;
+    right: 10px !important;
+    width: auto !important;
+    max-width: none !important;
+    z-index: 1100 !important;
+  }
+
+  /* Chat FAB & window clear mobile bottom nav */
+  .pn-chat-fab {
+    bottom: calc(74px + env(safe-area-inset-bottom, 0px)) !important;
+    right: 14px !important;
+    width: 48px !important;
+    height: 48px !important;
+    z-index: 940 !important;
+  }
+  .pn-chat-window {
+    bottom: calc(130px + env(safe-area-inset-bottom, 0px)) !important;
+    left: 10px !important;
+    right: 10px !important;
+    width: auto !important;
+    max-width: none !important;
+    height: min(65dvh, 460px) !important;
+    max-height: calc(100dvh - 196px - env(safe-area-inset-bottom, 0px)) !important;
+    z-index: 980 !important;
+  }
+
+  /* Consistent mobile page padding with bottom clearance for FAB/nav */
+  .pn-page-pad {
+    padding: 14px 12px 84px !important;
+    gap: 14px !important;
+  }
+
   /* Dashboard & Grids */
   .dashboard-grid, .responsive-grid {
     grid-template-columns: 1fr !important;
     gap: 12px !important;
   }
-
   .dashboard-stats-grid {
-    grid-template-columns: 1fr 1fr !important;
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 10px !important;
+  }
+  .pn-kpi {
+    padding: 12px 14px !important;
+  }
+  .pn-kpi strong {
+    font-size: 22px !important;
+  }
+  .mobile-chart-head {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 12px !important;
   }
 
-  /* Modals */
-  .mobile-modal {
-    width: 92% !important;
-    max-width: 400px !important;
-    max-height: 85vh !important;
-    padding: 16px !important;
+  /* Horizontal filter/pill bars & search rows */
+  .mobile-filter-bar {
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+    padding: 10px 12px !important;
   }
-  
+  .mobile-filter-bar > input {
+    max-width: none !important;
+    flex: 1 1 100% !important;
+  }
+  .mobile-vehicles-bar {
+    gap: 10px !important;
+  }
+  .mobile-vehicles-bar > div:first-child {
+    flex: 1 1 100% !important;
+  }
+  .mobile-vehicles-bar > div:first-child > div {
+    max-width: none !important;
+  }
+  .pn-pills-wrap {
+    max-width: 100% !important;
+    overflow-x: auto !important;
+    flex-wrap: nowrap !important;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .pn-pills-wrap::-webkit-scrollbar {
+    display: none;
+  }
+  .pn-pills-wrap button {
+    flex-shrink: 0 !important;
+    white-space: nowrap !important;
+  }
+
+  /* Tables always scroll smoothly horizontally on mobile */
+  .table-container, .mobile-scroll-container {
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    max-width: 100%;
+  }
+
+  /* Modals & Global Search */
+  .pn-cmd-backdrop {
+    padding-top: 6dvh !important;
+  }
+  .mobile-modal {
+    width: 94vw !important;
+    max-width: 440px !important;
+    max-height: 86dvh !important;
+    padding: 18px 18px !important;
+    border-radius: 16px !important;
+  }
   .mobile-modal-content {
-    max-height: calc(85vh - 60px) !important;
+    max-height: calc(86dvh - 60px) !important;
     overflow-y: auto !important;
+  }
+  .pn-toast {
+    top: 62px !important;
+    left: 12px !important;
+    right: 12px !important;
+    justify-content: center !important;
+    text-align: center !important;
   }
 
   /* Parking Grid */
@@ -123,77 +286,130 @@ html, body {
     display: flex !important;
     flex-direction: column !important;
   }
-  
   .parking-grid-scroll {
     overflow-x: auto !important;
     padding-bottom: 12px !important;
-    margin-right: -16px !important; /* extend scroll to edge */
-    padding-right: 16px !important;
+    margin-right: -12px !important;
+    padding-right: 12px !important;
   }
-  
-  /* Forms and Inputs */
   .input-row {
     flex-direction: column !important;
     align-items: flex-start !important;
     gap: 6px !important;
   }
 
-  /* Live Map Layout */
+  /* Live Map Layout: horizontal pill floor selector + bottom-sheet slot detail */
   .map-layout {
     flex-direction: column !important;
   }
-
   .map-floor-selector {
     width: 100% !important;
     height: auto !important;
     display: flex !important;
     flex-direction: row !important;
-    padding: 8px 12px !important;
+    padding: 8px 10px !important;
     border-right: none !important;
-    border-bottom: 1px solid #222 !important;
+    border-bottom: 1px solid #e5e3dc !important;
     overflow-x: auto !important;
+    overflow-y: hidden !important;
     -webkit-overflow-scrolling: touch;
-    align-items: center;
-    gap: 8px;
+    align-items: center !important;
+    scrollbar-width: none;
   }
-
+  .map-floor-selector::-webkit-scrollbar {
+    display: none;
+  }
+  [data-theme="dark"] .map-floor-selector {
+    border-bottom-color: #2f2d26 !important;
+  }
+  .map-floor-list {
+    flex-direction: row !important;
+    width: max-content !important;
+    gap: 8px !important;
+  }
   .map-floor-selector .floor-btn {
     width: auto !important;
-    padding: 8px 16px !important;
-    border-left: none !important;
-    border-bottom: 2px solid transparent !important;
-    white-space: nowrap;
-    border-radius: 6px;
+    height: 40px !important;
+    padding: 0 14px !important;
+    border: 1px solid #e5e3dc !important;
+    border-radius: 999px !important;
+    white-space: nowrap !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 6px !important;
+    background: #ffffff !important;
   }
-
+  [data-theme="dark"] .map-floor-selector .floor-btn {
+    background: #23211d !important;
+    border-color: #3a372f !important;
+  }
   .map-floor-selector .floor-btn.active {
-    border-bottom: 2px solid #ffe135 !important;
+    background: #ffd21f !important;
+    border-color: #1f1e1a !important;
+    outline: 1.5px solid #1f1e1a !important;
+    outline-offset: 1px !important;
   }
-
+  [data-theme="dark"] .map-floor-selector .floor-btn.active {
+    background: #ffd21f !important;
+    border-color: #000000 !important;
+    outline: 1.5px solid #ffd21f !important;
+  }
+  .map-floor-selector .floor-btn > div {
+    margin-top: 0 !important;
+  }
+  .map-toolbar {
+    padding: 8px 10px !important;
+    gap: 8px !important;
+  }
+  .map-toolbar > div:first-child {
+    flex: 1 1 100% !important;
+    max-width: none !important;
+  }
   .map-grid-container {
-    padding: 12px !important;
+    padding: 10px 10px 76px !important;
+    -webkit-overflow-scrolling: touch;
   }
-
   .map-grid {
-    min-width: 600px !important; /* Force horizontal scroll on very small screens instead of squishing */
+    min-width: 620px !important;
+  }
+  .map-legend {
+    padding-right: 0 !important;
+    gap: 10px !important;
+  }
+  /* Slot detail panel becomes a clean bottom sheet on mobile */
+  .slot-detail-panel {
+    position: fixed !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: calc(62px + env(safe-area-inset-bottom, 0px)) !important;
+    width: 100% !important;
+    max-height: 60dvh !important;
+    z-index: 950 !important;
+    border-left: none !important;
+    border-top: 1px solid #e5e3dc !important;
+    border-radius: 18px 18px 0 0 !important;
+    padding: 18px 18px 22px !important;
+    box-shadow: 0 -10px 30px -12px rgba(31, 30, 26, 0.25) !important;
+  }
+  [data-theme="dark"] .slot-detail-panel {
+    border-top-color: #3a372f !important;
+    box-shadow: 0 -10px 30px -12px rgba(0, 0, 0, 0.65) !important;
   }
 
   /* Razorpay Gateway Modal */
   .razorpay-modal-container {
     display: flex !important;
     flex-direction: column !important;
-    height: 85vh !important;
+    height: 85dvh !important;
     width: 95vw !important;
     grid-template-columns: none !important;
     overflow-y: auto !important;
   }
-  
   .razorpay-modal-container > div:nth-child(2) > div:nth-child(2) {
     display: flex !important;
     flex-direction: column !important;
     overflow-y: visible !important;
   }
-  
   .razorpay-modal-container > div:nth-child(2) > div:nth-child(2) > div:first-child {
     display: flex !important;
     flex-direction: row !important;
@@ -201,11 +417,25 @@ html, body {
     border-right: none !important;
     border-bottom: 1px solid #EFEFEF !important;
   }
-  
   .razorpay-modal-container > div:nth-child(2) > div:nth-child(2) > div:first-child button {
     white-space: nowrap !important;
     border-left: none !important;
     border-bottom: 3px solid transparent !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .topbar-free {
+    display: none !important;
+  }
+  .topbar-title {
+    max-width: 72px;
+  }
+  .mobile-modal {
+    padding: 16px 14px !important;
+  }
+  .pn-kpi strong {
+    font-size: 20px !important;
   }
 }
 

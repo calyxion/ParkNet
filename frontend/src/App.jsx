@@ -164,9 +164,18 @@ function elapsed(since) {
 }
 function fee(since, slot) {
   if (!since || !slot) return 0;
-  const hrs = Math.max(0.5, (Date.now() - since) / 3600000);
-  let rate = slot.rate || 60;
-  return Math.ceil(hrs) * rate;
+  const hrs = Math.max(0, (Date.now() - since) / 3600000);
+  const rate = Number(slot.rate) || 60;
+  return Math.max(rate, Math.round(hrs * rate));
+}
+function liveBookingFee(b, parking) {
+  const floorSlots = parking?.[b.floor] || [];
+  const slot = floorSlots.find(s => s.slotNumber === b.slot || s.id === b.slotId);
+  const rate = Number(slot?.rate) || Number(b.rate) || 60;
+  const booked = Number(b.fee) || 0;
+  if (!b.entry) return { amount: booked, rate };
+  const hrs = Math.max(0, (Date.now() - b.entry) / 3600000);
+  return { amount: Math.max(booked, Math.round(hrs * rate)), rate };
 }
 
 function genFloor(fid, rate) {
@@ -877,8 +886,8 @@ export default function App() {
           height: 58, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16,
           padding: "0 20px", borderBottom: "1px solid #e5e3dc", background: "#ffffff", flexShrink: 0,
         }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 12, flexShrink: 0 }}>
-            <span style={{ fontSize: 14, fontWeight: 700, color: T.text0 }}>
+          <div className="topbar-left" style={{ display: "flex", alignItems: "center", gap: 12, flexShrink: 0 }}>
+            <span className="topbar-title" style={{ fontSize: 14, fontWeight: 700, color: T.text0 }}>
               {navItems.find(n => n.id === page)?.label}
             </span>
             <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
@@ -888,7 +897,7 @@ export default function App() {
           </div>
 
           {/* Centered global search bar with integrated QR Scan & one-time Ctrl+K tip */}
-          <div style={{ position: "relative", flex: "1 1 260px", maxWidth: 460 }}>
+          <div className="topbar-search-wrap" style={{ position: "relative", flex: "1 1 260px", maxWidth: 460 }}>
             <div className="pn-search-bar" style={{
               width: "100%", height: 40,
               background: "#ffffff", border: "1px solid #d9d6cc", borderRadius: 999,
@@ -930,6 +939,7 @@ export default function App() {
             {showCtrlKTip && (
               <div
                 role="status"
+                className="hide-on-mobile"
                 style={{
                   position: "absolute", top: "calc(100% + 10px)", left: "50%", transform: "translateX(-50%)",
                   zIndex: 1200, background: "#1f1e1a", color: "#ffffff",
@@ -961,8 +971,8 @@ export default function App() {
             )}
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", gap: 14, flexShrink: 0 }}>
-            <div style={{ fontSize: 13, fontWeight: 600, color: T.text2 }}>
+          <div className="topbar-right" style={{ display: "flex", alignItems: "center", gap: 14, flexShrink: 0 }}>
+            <div className="topbar-free" style={{ fontSize: 13, fontWeight: 600, color: T.text2 }}>
               <span style={{ color: T.green, fontWeight: 800 }}>{globalStats.free}</span> / {globalStats.total} <span className="hide-on-mobile">free</span>
             </div>
             <div className="hide-on-mobile" style={{ fontSize: 13, fontWeight: 700, color: "#1f1e1a", fontVariantNumeric: "tabular-nums" }}>
@@ -1044,6 +1054,19 @@ export default function App() {
               )}
             </div>
             <div className="hide-on-mobile" style={{ fontSize: 13, fontWeight: 700, color: "#1f1e1a", fontFamily: T.font, fontVariantNumeric: "tabular-nums", letterSpacing: 0.2 }}>{fmtClock(clockNow)}</div>
+            {/* Mobile-only profile & sign-out trigger */}
+            <button
+              type="button"
+              className="show-on-mobile"
+              onClick={() => setProfileOpen(true)}
+              aria-label="Profile & account"
+              style={{
+                display: "none", width: 32, height: 32, borderRadius: 999,
+                background: T.accentDim, border: "1px solid #ecd46a",
+                alignItems: "center", justifyContent: "center",
+                fontSize: 11, fontWeight: 800, color: "#1f1e1a", cursor: "pointer", flexShrink: 0,
+              }}
+            >{user.avatar}</button>
           </div>
         </header>
 
@@ -1122,7 +1145,7 @@ export default function App() {
 
         return createPortal(
           <div style={{ position: "fixed", inset: 0, width: "100vw", height: "100vh", zIndex: 10000, background: "rgba(31,30,26,0.38)", display: "flex", alignItems: "flex-start", justifyContent: "center", paddingTop: "12vh", backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)" }}
-            className="pn-backdrop"
+            className="pn-backdrop pn-cmd-backdrop"
             onClick={close}>
             <div className="pn-modal-card" style={{ width: 580, maxWidth: "92vw", background: "#ffffff", border: "1px solid #e5e3dc", borderRadius: 20, overflow: "hidden", boxShadow: SHADOW_FLOAT }}
               onClick={e => e.stopPropagation()}>
@@ -1731,7 +1754,21 @@ export default function App() {
 
       {/* Profile & Change Password Modal */}
       {profileOpen && (
-        <ProfileModal user={user} onClose={() => setProfileOpen(false)} showToast={showToast} />
+        <ProfileModal
+          user={user}
+          onClose={() => setProfileOpen(false)}
+          showToast={showToast}
+          onSignOut={() => {
+            setProfileOpen(false);
+            setConfirmState({
+              title: "Sign out",
+              message: `Are you sure you want to sign out of ${user.name}?`,
+              confirmText: "Sign out",
+              danger: true,
+              onConfirm: () => { firebaseLogout(); setUser(null); }
+            });
+          }}
+        />
       )}
 
       {/* Confirmation Dialog */}
@@ -1751,7 +1788,7 @@ export default function App() {
       )}
 
       {toast && createPortal(
-        <div style={{
+        <div className="pn-toast" style={{
           position: "fixed", top: 64, right: 24, zIndex: 100050,
           background: T.bg1,
           border: `1px solid ${toast.type === "success" ? T.green : T.red}66`,
@@ -2055,7 +2092,7 @@ function Dashboard({ stats, parking, revenue, bookings, user }) {
   const avgRev = Math.round(recent7.reduce((a, d) => a + d.revenue, 0) / (recent7.length || 1));
 
   return (
-    <div style={{ padding: 24, display: "flex", flexDirection: "column", gap: 20, overflowY: "auto", height: "100%" }}>
+    <div className="pn-page-pad" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 20, overflowY: "auto", height: "100%" }}>
       {/* KPI row */}
       <div className="dashboard-stats-grid" style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 12 }}>
         <KpiCard label="Total Slots" value={stats.total} color={T.text1} icon="squares-four" />
@@ -2069,7 +2106,7 @@ function Dashboard({ stats, parking, revenue, bookings, user }) {
       <div className="dashboard-grid" style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 16 }}>
         {/* Revenue SVG Chart */}
         <div style={{ background: T.bg1, border: `1px solid ${T.border}`, borderRadius: 14, padding: "22px 24px" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
+          <div className="mobile-chart-head" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
             <div>
               <div style={{ fontSize: 13, fontWeight: 700, color: T.text0 }}>7-Day Revenue</div>
               <div style={{ fontSize: 11, color: T.text2, marginTop: 2 }}>Hover bars for details</div>
@@ -2176,7 +2213,9 @@ function Dashboard({ stats, parking, revenue, bookings, user }) {
               </tr>
             </thead>
             <tbody>
-              {activeBookings.map(b => (
+              {activeBookings.map(b => {
+                const { amount: estFee, rate } = liveBookingFee(b, parking);
+                return (
                 <tr key={b.id} style={{ borderBottom: `1px solid ${T.border}11`, transition: "background 0.1s" }}
                   onMouseEnter={e => e.currentTarget.style.background = T.bg2}
                   onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
@@ -2187,9 +2226,13 @@ function Dashboard({ stats, parking, revenue, bookings, user }) {
                   <td style={{ padding: "10px 12px", color: T.text2, fontFamily: T.fontMono, fontSize: 11 }}>{fmt(b.entry)}</td>
                   <td style={{ padding: "10px 12px" }}><VehicleBadge type={b.vehicle} size="sm" /></td>
                   <td style={{ padding: "10px 12px", color: T.purple, fontWeight: 600 }}>{elapsed(b.entry)}</td>
-                  <td style={{ padding: "10px 12px", color: T.amber, fontWeight: 700 }}>₹{b.fee || 0}</td>
+                  <td style={{ padding: "10px 12px", fontVariantNumeric: "tabular-nums" }}>
+                    <div style={{ color: T.amber, fontWeight: 700 }}>₹{estFee.toLocaleString("en-IN")}</div>
+                    <div style={{ fontSize: 9, color: T.text3 }}>₹{rate}/hr</div>
+                  </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table></div>
         }
@@ -2225,7 +2268,7 @@ function ParkingMap({ floors, parking, activeFloor, setActiveFloor, filtered, se
       {/* Left: floor selector with smooth gliding active pill */}
       <div className="map-floor-selector" style={{ width: 160, background: T.bg1, borderRight: `1px solid ${T.border}`, padding: "14px 8px", overflowY: "auto", flexShrink: 0, position: "relative" }}>
         <div className="hide-on-mobile" style={{ fontSize: 8, letterSpacing: 3, color: T.text2, padding: "0 10px 10px" }}>LEVELS</div>
-        <div style={{ position: "relative", display: "flex", flexDirection: "column", gap: 6 }}>
+        <div className="map-floor-list" style={{ position: "relative", display: "flex", flexDirection: "column", gap: 6 }}>
           <div
             aria-hidden="true"
             className="hide-on-mobile pn-nav-pill"
@@ -2265,7 +2308,7 @@ function ParkingMap({ floors, parking, activeFloor, setActiveFloor, filtered, se
       {/* Center: map */}
       <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
         {/* Toolbar */}
-        <div style={{ padding: "12px 20px", borderBottom: "1px solid #e5e3dc", display: "flex", gap: 8, alignItems: "center", background: "#ffffff", flexShrink: 0, flexWrap: "wrap" }}>
+        <div className="map-toolbar" style={{ padding: "12px 20px", borderBottom: "1px solid #e5e3dc", display: "flex", gap: 8, alignItems: "center", background: "#ffffff", flexShrink: 0, flexWrap: "wrap" }}>
           <div style={{ position: "relative", flex: "1 1 180px", maxWidth: 220 }}>
             <Icon name="magnifying-glass" size={15} color={T.text3} style={{ position: "absolute", left: 11, top: "50%", transform: "translateY(-50%)", pointerEvents: "none" }} />
             <input value={searchPlate} onChange={e => setSearchPlate(e.target.value)}
@@ -2368,7 +2411,7 @@ function ParkingMap({ floors, parking, activeFloor, setActiveFloor, filtered, se
             </div>
 
             {/* Compact single-row legend bar */}
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, flexWrap: "wrap", marginTop: 12, paddingTop: 10, paddingRight: 72, borderTop: "1px solid #e5e3dc", flexShrink: 0 }}>
+            <div className="map-legend" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, flexWrap: "wrap", marginTop: 12, paddingTop: 10, paddingRight: 72, borderTop: "1px solid #e5e3dc", flexShrink: 0 }}>
               <div style={{ display: "flex", gap: 18, flexWrap: "wrap", alignItems: "center" }}>
                 {[
                   { color: "#7fcf9b", label: "AVAILABLE" },
@@ -2526,8 +2569,8 @@ function BookingsPage({ bookings, searchTarget, highlightId }) {
     return true;
   });
   return (
-    <div style={{ padding: 24 }}>
-      <div style={{ display: "flex", gap: 12, marginBottom: 20, alignItems: "center" }}>
+    <div className="pn-page-pad" style={{ padding: 24 }}>
+      <div className="mobile-filter-bar" style={{ display: "flex", gap: 12, marginBottom: 20, alignItems: "center" }}>
         <input value={search} onChange={e => setSearch(e.target.value)} placeholder="SEARCH PLATE / ID..."
           style={{ ...inputStyle, flex: 1, maxWidth: 280 }} />
         <LiquidPills
@@ -2638,8 +2681,8 @@ function VehiclesPage({ vehicles, bookings = [], searchTarget, highlightId }) {
     : [];
 
   return (
-    <div style={{ padding: "24px 28px", display: "flex", flexDirection: "column", gap: 20 }}>
-      <div style={{ display: "flex", gap: 12, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
+    <div className="pn-page-pad" style={{ padding: "24px 28px", display: "flex", flexDirection: "column", gap: 20 }}>
+      <div className="mobile-vehicles-bar" style={{ display: "flex", gap: 12, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
         <div style={{ flex: "1 1 240px", display: "flex" }}>
           <div style={{ position: "relative", width: "100%", maxWidth: 320 }}>
             <Icon name="magnifying-glass" size={15} color={T.text3} style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", pointerEvents: "none" }} />
@@ -2874,7 +2917,7 @@ function ReportsPage({ revenue, bookings = [] }) {
   const labelEvery = range === "30d" ? 5 : 1;
 
   return (
-    <div style={{ padding: "24px 28px", display: "flex", flexDirection: "column", gap: 20 }}>
+    <div className="pn-page-pad" style={{ padding: "24px 28px", display: "flex", flexDirection: "column", gap: 20 }}>
       {/* Header + liquid range toggle */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
         <div>
@@ -3106,7 +3149,7 @@ function SettingsPage({ showToast }) {
     : health?.uptimeSec;
 
   return (
-    <div style={{ padding: 24, maxWidth: 740 }}>
+    <div className="pn-page-pad" style={{ padding: 24, maxWidth: 740 }}>
       <div className="responsive-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
         {/* Parking rates (sorted highest to lowest) */}
         <div style={{ background: "#ffffff", border: "1px solid #e5e3dc", borderRadius: 12, padding: "20px 24px" }}>
@@ -3209,7 +3252,7 @@ function P2PMarketplace({ listings = [], onBook, onHostNew, searchTarget, highli
   });
 
   return (
-    <div style={{ padding: 24, display: "flex", flexDirection: "column", gap: 20 }}>
+    <div className="pn-page-pad" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 20 }}>
       {/* Top Banner */}
       <div style={{
         background: T.bg2,
@@ -3240,7 +3283,7 @@ function P2PMarketplace({ listings = [], onBook, onHostNew, searchTarget, highli
       </div>
 
       {/* Filter Toolbar */}
-      <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center", background: T.bg1, padding: "14px 18px", borderRadius: 12, border: `1px solid ${T.border}` }}>
+      <div className="mobile-filter-bar" style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center", background: T.bg1, padding: "14px 18px", borderRadius: 12, border: `1px solid ${T.border}` }}>
         <input value={search} onChange={e => setSearch(e.target.value)}
           placeholder="SEARCH AREA, STREET OR TITLE..." style={{ ...inputStyle, maxWidth: 280, padding: "8px 12px" }} />
 
@@ -3647,7 +3690,7 @@ function LiquidPills({ items, value, onChange }) {
   }, [value]);
 
   return (
-    <div ref={wrapRef} style={{ position: "relative", display: "inline-flex", gap: 6, flexWrap: "wrap", alignItems: "center", padding: 3 }}>
+    <div ref={wrapRef} className="pn-pills-wrap" style={{ position: "relative", display: "inline-flex", gap: 6, flexWrap: "wrap", alignItems: "center", padding: 3 }}>
       {rect && (
         <div
           aria-hidden="true"
@@ -3704,7 +3747,7 @@ function Btn({ text, icon, color, onClick, small }) {
   );
 }
 
-function ProfileModal({ user, onClose, showToast }) {
+function ProfileModal({ user, onClose, showToast, onSignOut }) {
   const [curPwd, setCurPwd] = useState("");
   const [newPwd, setNewPwd] = useState("");
   const [confirmPwd, setConfirmPwd] = useState("");
@@ -3782,6 +3825,20 @@ function ProfileModal({ user, onClose, showToast }) {
             {saving ? "Updating…" : "Update password"}
           </button>
         </form>
+        {onSignOut && (
+          <button
+            type="button"
+            className="show-on-mobile pn-selected-red"
+            onClick={onSignOut}
+            style={{
+              display: "none", width: "100%", padding: "11px 18px", background: T.red, border: "none",
+              color: "#ffffff", borderRadius: 999, fontWeight: 700, cursor: "pointer",
+              fontSize: 13, fontFamily: T.font, alignItems: "center", justifyContent: "center", gap: 7,
+            }}
+          >
+            <Icon name="sign-out" size={16} color="#ffffff" /> Sign out
+          </button>
+        )}
       </div>
     </Modal>
   );

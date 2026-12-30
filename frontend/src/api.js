@@ -356,6 +356,7 @@ function mapBooking(b) {
     exit: b.status === 'COMPLETED' ? new Date(b.updatedAt).getTime() : null,
     status: b.status === 'CONFIRMED' || b.status === 'ACTIVE' ? 'active' : b.status.toLowerCase(),
     fee: Number(b.amount) || 0,
+    rate: Number(slotInfo.pricePerHour) || 0,
     payment: b.paymentId || 'Pending',
     qrTokenId: b.qrTokenId,
     slotType: slotInfo.slotType || 'standard',
