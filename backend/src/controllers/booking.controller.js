@@ -206,6 +206,7 @@ exports.cancelBooking = async (req, res) => {
     if (global.io) {
       const pid = booking.parkingId.toString();
       global.io.to(pid).emit('booking:cancelled', { slotId: booking.slotId, bookingId: booking._id });
+      global.io.to('DEFAULT_PARKING_ID').emit('booking:cancelled', { slotId: booking.slotId, bookingId: booking._id });
       global.io.to(pid).emit('slot_updated', { _id: booking.slotId, status: slot?.status || 'AVAILABLE' });
       global.io.to('DEFAULT_PARKING_ID').emit('slot_updated', { _id: booking.slotId, status: slot?.status || 'AVAILABLE' });
       global.io.to(pid).emit('booking_updated', { _id: booking._id, status: booking.status });

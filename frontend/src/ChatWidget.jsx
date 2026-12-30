@@ -18,6 +18,69 @@ const T = {
   fontDisplay: "var(--font-primary)",
 };
 
+// Cute chibi ParkNet assistant mascot (matches white / #ffd21f yellow / #1f1e1a theme)
+function ParkBot({ size = 40, headOnly = false }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox={headOnly ? "8 4 80 62" : "0 0 96 96"}
+      className="pn-bot-svg"
+      aria-hidden="true"
+      style={{ display: "block", overflow: "visible" }}
+    >
+      {/* Helmet & ear-cup headphones */}
+      <g className={headOnly ? "" : "pn-bot-head"}>
+        {/* Top crest back */}
+        <path d="M23 36 C23 16 73 16 73 36" fill="#2b2a26" stroke="#1f1e1a" strokeWidth="3" strokeLinejoin="round" />
+        {/* Left & right ear cups */}
+        <rect x="11" y="30" width="13" height="24" rx="6.5" fill="#ffffff" stroke="#1f1e1a" strokeWidth="3" />
+        <ellipse cx="16.2" cy="42" rx="3" ry="7.2" fill="#ffd21f" stroke="#1f1e1a" strokeWidth="1.6" />
+        <rect x="72" y="30" width="13" height="24" rx="6.5" fill="#ffffff" stroke="#1f1e1a" strokeWidth="3" />
+        <ellipse cx="79.8" cy="42" rx="3" ry="7.2" fill="#ffd21f" stroke="#1f1e1a" strokeWidth="1.6" />
+        {/* Main rounded helmet */}
+        <rect x="20" y="15" width="56" height="47" rx="22" fill="#ffffff" stroke="#1f1e1a" strokeWidth="3.2" />
+        {/* Dark stripe accents on helmet crown */}
+        <path d="M27 25 Q35 18 41 16.5" fill="none" stroke="#2b2a26" strokeWidth="3" strokeLinecap="round" />
+        <path d="M69 25 Q61 18 55 16.5" fill="none" stroke="#2b2a26" strokeWidth="3" strokeLinecap="round" />
+        {/* Center top ridge badge */}
+        <rect x="42" y="11" width="12" height="14" rx="4.5" fill="#ffd21f" stroke="#1f1e1a" strokeWidth="2.6" />
+        <rect x="44" y="21" width="8" height="4.5" rx="2.2" fill="#ffffff" stroke="#1f1e1a" strokeWidth="2" />
+        {/* Visor screen */}
+        <rect x="27" y="26" width="42" height="30" rx="13" fill="#161512" stroke="#1f1e1a" strokeWidth="2" />
+        {/* Subtle visor gloss */}
+        <path d="M33 31 C36 28.5 41 28.5 44 29" fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="2" strokeLinecap="round" />
+        {/* Blinking glowing eyes */}
+        <g className="pn-bot-eyes">
+          <rect x="35.5" y="34.5" width="8.5" height="13.5" rx="4.25" fill="#ffd21f" />
+          <rect x="37.8" y="36.2" width="3.8" height="9.2" rx="1.9" fill="#fff7cc" />
+          <rect x="52" y="34.5" width="8.5" height="13.5" rx="4.25" fill="#ffd21f" />
+          <rect x="54.3" y="36.2" width="3.8" height="9.2" rx="1.9" fill="#fff7cc" />
+        </g>
+      </g>
+
+      {!headOnly && (
+        <>
+          {/* Chibi arms */}
+          <path d="M31 66 C22 69 19 77 22 82 C24 85 30 85 32 80 L34 72 Z" fill="#ffffff" stroke="#1f1e1a" strokeWidth="2.8" strokeLinejoin="round" />
+          <circle cx="26.5" cy="80.5" r="4.8" fill="#2b2a26" stroke="#1f1e1a" strokeWidth="2.4" />
+          <path d="M65 66 C74 69 77 77 74 82 C72 85 66 85 64 80 L62 72 Z" fill="#ffffff" stroke="#1f1e1a" strokeWidth="2.8" strokeLinejoin="round" />
+          <circle cx="69.5" cy="80.5" r="4.8" fill="#2b2a26" stroke="#1f1e1a" strokeWidth="2.4" />
+          {/* Boots / feet */}
+          <rect x="32" y="83" width="13" height="9" rx="4.5" fill="#ffffff" stroke="#1f1e1a" strokeWidth="2.8" />
+          <rect x="51" y="83" width="13" height="9" rx="4.5" fill="#ffffff" stroke="#1f1e1a" strokeWidth="2.8" />
+          {/* Suit torso */}
+          <rect x="31" y="61" width="34" height="26" rx="12" fill="#2b2a26" stroke="#1f1e1a" strokeWidth="3" />
+          {/* White belly panel */}
+          <ellipse cx="48" cy="74" rx="10" ry="8.5" fill="#ffffff" stroke="#1f1e1a" strokeWidth="2" />
+          {/* Signature yellow neck scarf */}
+          <path d="M29 61 C36 67 60 67 67 61 C69 59.5 68 56 64 57 C57 60 39 60 32 57 C28 56 27 59.5 29 61 Z" fill="#ffd21f" stroke="#1f1e1a" strokeWidth="2.6" strokeLinejoin="round" />
+        </>
+      )}
+    </svg>
+  );
+}
+
 export default function ChatWidget() {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState([{
@@ -116,17 +179,17 @@ export default function ChatWidget() {
         aria-label={isOpen ? "Close customer support" : "Open customer support"}
         style={{
           position: 'fixed', bottom: 24, right: 24, zIndex: 9999,
-          width: 52, height: 52, borderRadius: '50%',
+          width: isOpen ? 52 : 56, height: isOpen ? 52 : 56, borderRadius: '50%',
           background: T.accent,
-          border: `1px solid ${isOpen ? 'transparent' : '#1f1e1a'}`,
+          border: `2px solid ${isOpen ? 'transparent' : '#1f1e1a'}`,
           boxShadow: SHADOW_FLOAT,
           color: T.text0, display: 'flex', alignItems: 'center', justifyContent: 'center',
-          cursor: 'pointer',
+          cursor: 'pointer', padding: 0, overflow: 'visible',
           transform: isOpen ? 'scale(0.96)' : 'scale(1)'
         }}
       >
         <span key={isOpen ? "open" : "closed"} className="pn-chat-fab-icon">
-          <Icon name={isOpen ? "x" : "chat-circle"} size={24} color={T.text0} />
+          {isOpen ? <Icon name="x" size={22} color={T.text0} /> : <ParkBot size={48} />}
         </span>
       </button>
 
@@ -149,8 +212,17 @@ export default function ChatWidget() {
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <div style={{
-                width: 8, height: 8, borderRadius: '50%', background: T.green
-              }} />
+                width: 32, height: 32, borderRadius: '50%', background: T.accent,
+                border: '1.5px solid #1f1e1a', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                position: 'relative', flexShrink: 0,
+              }}>
+                <ParkBot size={26} headOnly />
+                <span style={{
+                  position: 'absolute', bottom: -1, right: -1,
+                  width: 9, height: 9, borderRadius: '50%', background: T.green,
+                  border: '1.5px solid #ffffff',
+                }} />
+              </div>
               <div style={{ color: T.text0, fontWeight: 700, fontSize: 14 }}>Customer Support</div>
             </div>
             <button onClick={() => setIsOpen(false)} aria-label="Close chat" style={{

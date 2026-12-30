@@ -464,6 +464,9 @@ export default function App() {
         }
         return data || {};
       });
+      // Keep open slot detail panel synced with live server updates
+      const flat = Object.values(data || {}).flat();
+      setSelectedSlot(cur => (cur ? flat.find(s => s.id === cur.id) || cur : null));
       // Keep any open slot detail panel synced with live DB updates
       setSelectedSlot(cur => {
         if (!cur) return null;
@@ -2245,10 +2248,28 @@ function Dashboard({ stats, parking, revenue, bookings, user }) {
 function ParkingMap({ floors, parking, activeFloor, setActiveFloor, filtered, selected, onSelect,
   filterType, setFilterType, searchPlate, setSearchPlate, onCheckIn, onCheckOut, user, recentSlots = new Set(), onPayRazorpay, showToast, highlightId }) {
   const [currentTime, setCurrentTime] = useState(() => getNow());
+  const floorBtnRefs = useRef({});
+  const [floorPill, setFloorPill] = useState(null);
+
   useEffect(() => {
     const timer = setInterval(() => setCurrentTime(getNow()), 10000);
     return () => clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    const measure = () => {
+      const el = floorBtnRefs.current[activeFloor];
+      if (el) {
+        setFloorPill({ x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight });
+      }
+    };
+    const raf = requestAnimationFrame(measure);
+    window.addEventListener("resize", measure);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", measure);
+    };
+  }, [activeFloor, floors.length, parking]);
 
   const currentSlots = parking[activeFloor] || [];
   const freeCount = currentSlots.filter(s => !s.occupied && !s.reserved).length;
@@ -2269,30 +2290,39 @@ function ParkingMap({ floors, parking, activeFloor, setActiveFloor, filtered, se
       <div className="map-floor-selector" style={{ width: 160, background: T.bg1, borderRight: `1px solid ${T.border}`, padding: "14px 8px", overflowY: "auto", flexShrink: 0, position: "relative" }}>
         <div className="hide-on-mobile" style={{ fontSize: 8, letterSpacing: 3, color: T.text2, padding: "0 10px 10px" }}>LEVELS</div>
         <div className="map-floor-list" style={{ position: "relative", display: "flex", flexDirection: "column", gap: 6 }}>
-          <div
-            aria-hidden="true"
-            className="hide-on-mobile pn-nav-pill"
-            style={{
-              position: "absolute", left: 0, right: 0, top: 0, height: 64,
-              borderRadius: 12, background: T.accent,
-              outline: "2px solid #1f1e1a", outlineOffset: 1,
-              transform: `translateY(${Math.max(0, floors.findIndex(f => f.id === activeFloor)) * 70}px)`,
-              pointerEvents: "none", zIndex: 0,
-            }}
-          />
+          {floorPill && (
+            <div
+              aria-hidden="true"
+              className="pn-nav-pill pn-floor-pill"
+              style={{
+                position: "absolute", left: 0, top: 0,
+                width: floorPill.w, height: floorPill.h,
+                borderRadius: 12, background: T.accent,
+                outline: "2px solid #1f1e1a", outlineOffset: 1,
+                transform: `translate(${floorPill.x}px, ${floorPill.y}px)`,
+                pointerEvents: "none", zIndex: 0,
+              }}
+            />
+          )}
           {floors.map(f => {
             const sl = parking[f.id] || [];
             const fr = sl.filter(s => !s.occupied && !s.reserved).length;
             const pct = sl.length ? Math.round((fr / sl.length) * 100) : 0;
             const isAct = activeFloor === f.id;
             return (
-              <button key={f.id} className={`floor-btn ${isAct ? "active" : ""}`} onClick={() => setActiveFloor(f.id)} style={{
-                width: "100%", height: 64, padding: "8px 12px",
-                background: "transparent",
-                border: "none", borderRadius: 12, position: "relative", zIndex: 1,
-                cursor: "pointer", textAlign: "left",
-                display: "flex", flexDirection: "column", justifyContent: "center",
-              }}>
+              <button
+                key={f.id}
+                ref={el => { floorBtnRefs.current[f.id] = el; }}
+                className={`floor-btn ${isAct ? "active" : ""}`}
+                onClick={() => setActiveFloor(f.id)}
+                style={{
+                  width: "100%", height: 64, padding: "8px 12px",
+                  background: "transparent",
+                  border: "none", borderRadius: 12, position: "relative", zIndex: 1,
+                  cursor: "pointer", textAlign: "left",
+                  display: "flex", flexDirection: "column", justifyContent: "center",
+                }}
+              >
                 <div style={{ fontSize: 12, fontWeight: 700, color: isAct ? "#1f1e1a" : T.text0, letterSpacing: 0.5 }}>{f.id}</div>
                 <div className="hide-on-mobile" style={{ fontSize: 8, color: isAct ? "#3b3a34" : T.text2, letterSpacing: 1, marginBottom: 5, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{f.label}</div>
                 <div className="hide-on-mobile" style={{ height: 3, background: isAct ? "rgba(31,30,26,0.18)" : T.bg3, borderRadius: 2 }}>

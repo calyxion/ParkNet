@@ -344,15 +344,19 @@ html, body {
     border-color: #3a372f !important;
   }
   .map-floor-selector .floor-btn.active {
-    background: #ffd21f !important;
-    border-color: #1f1e1a !important;
-    outline: 1.5px solid #1f1e1a !important;
-    outline-offset: 1px !important;
+    background: transparent !important;
+    border-color: transparent !important;
+    outline: none !important;
   }
   [data-theme="dark"] .map-floor-selector .floor-btn.active {
-    background: #ffd21f !important;
-    border-color: #000000 !important;
-    outline: 1.5px solid #ffd21f !important;
+    background: transparent !important;
+    border-color: transparent !important;
+    outline: none !important;
+  }
+  .pn-floor-pill {
+    border-radius: 999px !important;
+    transition: transform 360ms var(--ease-liquid), width 360ms var(--ease-liquid), height 360ms var(--ease-liquid) !important;
+    will-change: transform, width;
   }
   .map-floor-selector .floor-btn > div {
     margin-top: 0 !important;
@@ -562,6 +566,26 @@ input:focus, select:focus, textarea:focus {
   display: inline-flex;
   animation: pnIconSwap 260ms var(--ease-spring) both;
 }
+/* ParkBot mascot blinking eyes + subtle idle head bob */
+.pn-bot-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pnBotBlink 4.2s ease-in-out infinite;
+}
+.pn-bot-head {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: pnBotBob 3.4s ease-in-out infinite;
+}
+@keyframes pnBotBlink {
+  0%, 42%, 48%, 90%, 96%, 100% { transform: scaleY(1); }
+  45% { transform: scaleY(0.1); }
+  93% { transform: scaleY(0.1); }
+}
+@keyframes pnBotBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2.2px); }
+}
 .pn-demo-pill {
   transition: transform 280ms var(--ease-spring), border-color 200ms var(--ease-liquid), box-shadow 260ms var(--ease-liquid), padding 260ms var(--ease-liquid);
 }
@@ -748,7 +772,7 @@ input:focus, select:focus, textarea:focus {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pn-nav-pill, .pn-liquid-pill, .pn-page, .pn-backdrop, .pn-modal-card, .pn-pop, .pn-pop-item, .pn-chat-window, .pn-chat-fab, .pn-chat-fab-icon, .pn-bell-icon, .pn-bell-badge, .pn-search-bar, .pn-scan-btn, .pn-icon-btn, .pn-cmd-row, .pn-cmd-bubble, .pn-msg, .slot-detail-panel, .pn-bar-y, .pn-bar-x, .pn-car {
+  .pn-nav-pill, .pn-liquid-pill, .pn-page, .pn-backdrop, .pn-modal-card, .pn-pop, .pn-pop-item, .pn-chat-window, .pn-chat-fab, .pn-chat-fab-icon, .pn-bot-eyes, .pn-bot-head, .pn-bell-icon, .pn-bell-badge, .pn-search-bar, .pn-scan-btn, .pn-icon-btn, .pn-cmd-row, .pn-cmd-bubble, .pn-msg, .slot-detail-panel, .pn-bar-y, .pn-bar-x, .pn-car {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
@@ -909,10 +933,10 @@ input:focus, select:focus, textarea:focus {
 [data-theme="dark"] button[aria-pressed="true"]:not(.pn-bay) * {
   color: #0b0a08 !important;
 }
-[data-theme="dark"] [style*="background: rgb(255, 210, 31)"] svg,
+[data-theme="dark"] [style*="background: rgb(255, 210, 31)"] svg:not(.pn-bot-svg),
 [data-theme="dark"] .nav-btn.active svg,
 [data-theme="dark"] .floor-btn.active svg,
-[data-theme="dark"] .pn-chat-fab svg,
+[data-theme="dark"] .pn-chat-fab svg:not(.pn-bot-svg),
 [data-theme="dark"] .pn-scan-btn svg,
 [data-theme="dark"] button[aria-pressed="true"]:not(.pn-bay) svg {
   fill: #0b0a08 !important;
