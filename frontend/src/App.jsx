@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { QRCodeSVG } from 'qrcode.react';
 import {
@@ -312,6 +312,56 @@ function Sparkline({ data, color, height = 28, width = 72 }) {
 // ─── MAIN APP ─────────────────────────────────────────────────────────────────
 const getNow = () => Date.now();
 
+// Smartly format Indian license plates inside global search without breaking words/BKG/slot queries
+function formatGlobalSearchInput(val) {
+  const s = String(val || "");
+  if (!s || /[-_]/.test(s)) return s;
+  const compact = s.toUpperCase().replace(/\s+/g, "");
+  // Match partial or full plate: 2 letters + at least 1 digit (never BKG / floor labels)
+  if (/^[A-Z]{2}\d/.test(compact) && !/^BKG/.test(compact) && /^[A-Z]{2}\d{1,2}[A-Z]{0,2}\d{0,4}$/.test(compact)) {
+    return formatPlateInput(compact);
+  }
+  return s;
+}
+
+// FLIP container that smoothly swaps/glides search cards to their new vertical position
+function FlipCmdResults({ orderKey, children }) {
+  const wrapRef = useRef(null);
+  const prevTops = useRef(new Map());
+
+  useLayoutEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const nodes = el.querySelectorAll("[data-flip-id]");
+    const nextTops = new Map();
+    nodes.forEach(node => {
+      const id = node.getAttribute("data-flip-id");
+      const top = node.getBoundingClientRect().top;
+      nextTops.set(id, top);
+      const prev = prevTops.current.get(id);
+      if (prev !== undefined) {
+        const dy = prev - top;
+        if (Math.abs(dy) > 1) {
+          node.style.transition = "none";
+          node.style.transform = `translateY(${dy}px)`;
+          node.style.zIndex = dy > 0 ? "3" : "1";
+          requestAnimationFrame(() => {
+            node.style.transition = "transform 360ms cubic-bezier(0.22, 1, 0.36, 1)";
+            node.style.transform = "translateY(0)";
+          });
+        }
+      }
+    });
+    prevTops.current = nextTops;
+  }, [orderKey]);
+
+  return (
+    <div ref={wrapRef} style={{ maxHeight: 420, overflowY: "auto", paddingBottom: 8, position: "relative" }}>
+      {children}
+    </div>
+  );
+}
+
 // Extracted outside App so ticking clockNow never remounts search rows
 function CmdSection({ title, children }) {
   return (
@@ -322,16 +372,18 @@ function CmdSection({ title, children }) {
   );
 }
 
-function CmdRow({ icon, title, subtitle, right, delay = 0, onClick }) {
+function CmdRow({ flipId, icon, title, subtitle, right, delay = 0, onClick }) {
   return (
     <button
       type="button"
+      data-flip-id={flipId}
       className="pn-cmd-row pn-cmd-bubble"
       onClick={onClick}
       style={{
         width: "100%", padding: "9px 18px", display: "flex", alignItems: "center", gap: 12,
         background: "transparent", border: "none", cursor: "pointer", textAlign: "left",
         fontFamily: T.font, borderRadius: 10, animationDelay: `${delay}ms`,
+        position: "relative", willChange: "transform",
       }}
     >
       <span style={{ width: 32, height: 32, borderRadius: 8, background: "#f5f4f0", border: "1px solid #e5e3dc", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
@@ -1116,7 +1168,20 @@ export default function App() {
       {/* Global Search / Command Palette */}
       {cmdOpen && (() => {
         const q = cmdQuery.trim().toLowerCase();
+        const qNorm = q.replace(/\s+/g, "");
         const close = () => { setCmdOpen(false); setCmdQuery(""); };
+        const matchHay = (raw) => {
+          const h = raw.toLowerCase();
+          return h.includes(q) || (qNorm.length > 0 && h.replace(/\s+/g, "").includes(qNorm));
+        };
+        const plateRank = (plateStr) => {
+          const p = String(plateStr || "").toLowerCase().replace(/\s+/g, "");
+          if (!qNorm) return 2;
+          if (p === qNorm) return 0;
+          if (p.startsWith(qNorm)) return 1;
+          return 2;
+        };
+        const isPlateQuery = /^[a-z]{2}\d/.test(qNorm) && !qNorm.startsWith("bkg");
 
         const pageHits = [
           { label: "Dashboard", icon: "squares-four", id: "dashboard", desc: "Overview & live KPIs", action: () => setPage("dashboard") },
@@ -1128,29 +1193,32 @@ export default function App() {
           ...(user.role === "admin" ? [{ label: "Settings", icon: "gear", id: "settings", desc: "Rates & backend health", action: () => setPage("settings") }] : []),
           ...(user.role !== "user" ? [{ label: "Scan QR Pass", icon: "qr-code", id: "act-scan", desc: "Verify entry gate pass", action: () => setModal("scan-qr") }] : []),
           { label: "Profile & Password", icon: "user", id: "act-profile", desc: `${user.name} · ${user.role}`, action: () => setProfileOpen(true) },
-        ].filter(item => !q || `${item.label} ${item.desc}`.toLowerCase().includes(q));
+        ].filter(item => !q || matchHay(`${item.label} ${item.desc}`));
 
-        const slotHits = q ? Object.values(parking).flat().filter(s => {
-          const hay = `${s.slotNumber || ""} ${s.fid || ""} ${s.type || ""} ${s.plate || ""} ${s.owner || ""} ${s.bookingCode || ""} ${s.occupied ? "occupied parked" : s.reserved ? "reserved held" : "free available"}`.toLowerCase();
-          return hay.includes(q);
-        }).slice(0, 6) : [];
+        const slotHits = q ? Object.values(parking).flat().filter(s =>
+          matchHay(`${s.slotNumber || ""} ${s.fid || ""} ${s.type || ""} ${s.plate || ""} ${s.owner || ""} ${s.bookingCode || ""} ${s.occupied ? "occupied parked" : s.reserved ? "reserved held" : "free available"}`)
+        ).sort((a, b) => plateRank(a.plate) - plateRank(b.plate)).slice(0, 6) : [];
 
-        const bookingHits = q ? bookings.filter(b => {
-          const hay = `${b.bookingNumber || ""} ${b.plate || ""} ${b.owner || ""} ${b.floor || ""} ${b.slot || ""} ${b.vehicle || ""} ${b.status || ""}`.toLowerCase();
-          return hay.includes(q);
-        }).slice(0, 6) : [];
+        const bookingHits = q ? bookings.filter(b =>
+          matchHay(`${b.bookingNumber || ""} ${b.plate || ""} ${b.owner || ""} ${b.floor || ""} ${b.slot || ""} ${b.vehicle || ""} ${b.status || ""}`)
+        ).sort((a, b) => plateRank(a.plate) - plateRank(b.plate)).slice(0, 6) : [];
 
-        const vehicleHits = q ? vehicles.filter(v => {
-          const hay = `${v.plate || ""} ${v.owner || ""} ${v.type || ""}`.toLowerCase();
-          return hay.includes(q);
-        }).slice(0, 5) : [];
+        const vehicleHits = q ? vehicles.filter(v =>
+          matchHay(`${v.plate || ""} ${v.owner || ""} ${v.type || ""}`)
+        ).sort((a, b) => plateRank(a.plate) - plateRank(b.plate)).slice(0, 5) : [];
 
-        const p2pHits = q && user.role !== "operator" ? p2pListings.filter(l => {
-          const hay = `${l.title || ""} ${l.address || ""} ${l.hostName || ""} ${l.spotType || ""} ${(l.allowedVehicles || []).join(" ")}`.toLowerCase();
-          return hay.includes(q);
-        }).slice(0, 5) : [];
+        const p2pHits = q && user.role !== "operator" ? p2pListings.filter(l =>
+          matchHay(`${l.title || ""} ${l.address || ""} ${l.hostName || ""} ${l.spotType || ""} ${(l.allowedVehicles || []).join(" ")}`)
+        ).slice(0, 5) : [];
 
         const totalHits = pageHits.length + slotHits.length + bookingHits.length + vehicleHits.length + p2pHits.length;
+        const orderKey = [
+          pageHits.map(i => `p:${i.id}`).join(","),
+          bookingHits.map(b => `b:${b.id}`).join(","),
+          slotHits.map(s => `s:${s.id}`).join(","),
+          vehicleHits.map(v => `v:${v.id}`).join(","),
+          p2pHits.map(l => `x:${l._id || l.title}`).join(","),
+        ].join("|");
 
         let rowSeq = 0;
         const nextDelay = () => Math.min(rowSeq++, 8) * 24;
@@ -1158,7 +1226,7 @@ export default function App() {
         const pagesSection = pageHits.length > 0 && (
           <CmdSection key="sec-pages" title="Pages & Actions">
             {pageHits.map(item => (
-              <CmdRow key={`page:${item.id}`} icon={item.icon} title={item.label} subtitle={item.desc} delay={nextDelay()}
+              <CmdRow key={`page:${item.id}`} flipId={`page:${item.id}`} icon={item.icon} title={item.label} subtitle={item.desc} delay={nextDelay()}
                 onClick={() => { item.action(); close(); }} />
             ))}
           </CmdSection>
@@ -1166,7 +1234,7 @@ export default function App() {
         const bookingsSection = bookingHits.length > 0 && (
           <CmdSection key="sec-bookings" title="Bookings">
             {bookingHits.map(b => (
-              <CmdRow key={`bkg:${b.id}`} icon="ticket"
+              <CmdRow key={`bkg:${b.id}`} flipId={`bkg:${b.id}`} icon="ticket"
                 title={`${b.plate} · ${b.bookingNumber || formatBookingCode(b.id)}`}
                 subtitle={`${b.floor} · Slot ${b.slot} · ${b.vehicle} · ${b.status}`}
                 right={`₹${b.fee || 0}`}
@@ -1178,7 +1246,7 @@ export default function App() {
         const slotsSection = slotHits.length > 0 && (
           <CmdSection key="sec-slots" title="Live Parking Slots">
             {slotHits.map(s => (
-              <CmdRow key={`slot:${s.id}`} icon="map-pin"
+              <CmdRow key={`slot:${s.id}`} flipId={`slot:${s.id}`} icon="map-pin"
                 title={s.slotNumber || `${s.fid}-${String.fromCharCode(65 + s.row)}${s.col + 1}`}
                 subtitle={`${s.fid} · ${s.type.toUpperCase()} · ${s.occupied ? `Occupied (${s.plate || "—"})` : s.reserved ? "Reserved" : "Available"}`}
                 right={`₹${s.rate}/hr`}
@@ -1190,7 +1258,7 @@ export default function App() {
         const vehiclesSection = vehicleHits.length > 0 && (
           <CmdSection key="sec-vehicles" title="Vehicles">
             {vehicleHits.map(v => (
-              <CmdRow key={`veh:${v.id}`} icon="car-profile-fill"
+              <CmdRow key={`veh:${v.id}`} flipId={`veh:${v.id}`} icon="car-profile-fill"
                 title={v.plate}
                 subtitle={`${v.owner || "Unknown"} · ${v.type} · ${v.visits || 1} visit(s)`}
                 right={`₹${(v.totalFee || 0).toLocaleString("en-IN")}`}
@@ -1202,7 +1270,7 @@ export default function App() {
         const p2pSection = p2pHits.length > 0 && (
           <CmdSection key="sec-p2p" title="P2P Market">
             {p2pHits.map((l, i) => (
-              <CmdRow key={`p2p:${l._id || l.title || i}`} icon="handshake"
+              <CmdRow key={`p2p:${l._id || l.title || i}`} flipId={`p2p:${l._id || l.title || i}`} icon="handshake"
                 title={l.title}
                 subtitle={`${l.spotType} · ${l.address}`}
                 right={`₹${l.pricePerHour}/hr`}
@@ -1220,11 +1288,22 @@ export default function App() {
               onClick={e => e.stopPropagation()}>
               <div style={{ display: "flex", alignItems: "center", padding: "14px 18px", borderBottom: "1px solid #eeece6", gap: 10 }}>
                 <Icon name="magnifying-glass" size={18} color={T.text2} />
-                <input autoFocus className="pn-cmd-input" value={cmdQuery} onChange={e => setCmdQuery(e.target.value)}
+                <input
+                  autoFocus
+                  className="pn-cmd-input"
+                  value={cmdQuery}
+                  onChange={e => setCmdQuery(formatGlobalSearchInput(e.target.value))}
                   placeholder="Search plates, BKG IDs, slots (GF-A1), P2P spots, pages…"
-                  style={{ flex: 1, background: "transparent", border: "none", outline: "none", boxShadow: "none", color: "#1f1e1a", fontSize: 15, fontFamily: T.font }} />
+                  style={{
+                    flex: 1, background: "transparent", border: "none", outline: "none", boxShadow: "none",
+                    color: "#1f1e1a", fontSize: 15,
+                    fontFamily: isPlateQuery ? T.fontMono : T.font,
+                    fontWeight: isPlateQuery ? 700 : 400,
+                    letterSpacing: isPlateQuery ? 1.2 : 0,
+                  }}
+                />
               </div>
-              <div style={{ maxHeight: 420, overflowY: "auto", paddingBottom: 8 }}>
+              <FlipCmdResults orderKey={orderKey}>
                 {q ? (
                   <>
                     {bookingsSection}
@@ -1241,7 +1320,7 @@ export default function App() {
                     No matches found for <strong>“{cmdQuery}”</strong>
                   </div>
                 )}
-              </div>
+              </FlipCmdResults>
             </div>
           </div>,
           document.body
